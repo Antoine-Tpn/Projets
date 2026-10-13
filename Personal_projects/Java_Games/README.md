@@ -11,15 +11,22 @@ projet et fonctionnent hors ligne.
 
 - **Les Catacombes** : jeu disponible, selectionnable avec les fleches puis
   **Entree** ou **Espace**, ou en cliquant sur sa carte.
-- **Jeu Zombie** : simulation d'une ville avec trois cartes. Avant la partie,
-  choisis la carte, de 1 a 40 zombies au depart, et leur mode d'apparition :
+- **Jeu Zombie** : simulation de trois villes distinctes : europeenne,
+  asiatique et americaine, chacune avec des quartiers, des rues et des batiments
+  caracteristiques. Avant la partie, choisis la carte, de 1 a 40 zombies au
+  depart, et leur mode d'apparition :
   regroupes a un carrefour ou disperses dans la ville. Les zombies accelerent,
   errent individuellement lorsqu'ils ne chassent pas et poursuivent les civils
   visibles. Lors d'une attaque, le civil est immobilise ; un seul zombie a la
   fois le transforme apres un bond puis une seconde passee aupres de lui. Les
-  civils tentent de fuir ; les batiments bloquent les deplacements et la ligne
-  de vue. Le joueur peut selectionner des civils par rectangle et leur donner
-  un ordre de deplacement.
+  civils tentent de fuir ; chaque ville compte 420 civils, 270 batiments, un
+  reseau de rues adapte a son style et une riviere traversee par plusieurs
+  ponts alignes sur les rues. Les batiments et l'eau hors des ponts bloquent les
+  deplacements et la ligne de vue. Les trajectoires ralentissent a l'approche
+  des objectifs et suivent des chemins plus fluides ; au repos, les civils
+  errent individuellement et changent de direction a intervalles variables. Le joueur peut selectionner
+  des civils par rectangle, les deplacer, les convertir en soldats ou leur faire
+  construire des fortifications.
   Une ambiance musicale apocalyptique accompagne la simulation.
 
 ## Installation et lancement sous Windows
@@ -92,7 +99,18 @@ de l'orc s'anime pendant la marche et possede une pose d'attaque.
 - Avant de lancer : fleches gauche/droite pour choisir la carte, haut/bas pour
   regler le nombre de zombies, **Tab** pour changer leur formation, **Entree**
   pour lancer. La configuration peut aussi se faire a la souris.
-- Dans la ville : molette ou **+/-** pour zoomer jusqu'au niveau de la rue,
+- Dans la ville : molette ou **+/-** pour zoomer jusqu'au niveau de la rue
+  (**+** rapproche, **-** eloigne),
   **Echap** pour revenir au menu. Le HUD reste en haut, hors de la zone de jeu.
-  Clic-glisse gauche pour selectionner les civils, clic droit pour leur donner
-  un ordre ; le bouton milieu de la souris deplace la camera.
+  Clic-glisse gauche pour selectionner les humains ; les icones du HUD activent
+  le deplacement, la fortification et la conversion des civils selectionnes en
+  soldats. Clic droit pour le deplacement ; en mode fortification, clic droit
+  maintenu-glisse entre les deux extremites pour tracer une barriere qui evite
+  les batiments et l'eau. Chaque element prend deux secondes a construire et
+  bloque les zombies. Si des humains sont a portee derriere un mur, les zombies
+  l'attaquent jusqu'a le detruire en quatre coups ; son apparence se degrade
+  avec les degats.
+  Les soldats tirent a moyenne precision et peuvent eliminer
+  les zombies a distance ; face a trois zombies proches sans fortification entre
+  eux, ils battent lentement en retraite. Deplace la camera avec **ZQSD** ou en
+  maintenant le bouton milieu de la souris.
