@@ -1,0 +1,436 @@
+/*
+ * video.cpp
+ *
+ * Created on: 7 janv. 2021
+ * Author: kerhoas
+ */
+
+#include "video.hpp"
+
+#include <rclcpp/rclcpp.hpp>
+
+#include <sensor_msgs/msg/image.hpp>
+#include <std_msgs/msg/int32.hpp>
+#include <std_msgs/msg/header.hpp>
+
+#include <cv_bridge/cv_bridge.h>
+
+using namespace cv;
+using namespace std;
+
+
+// ============================================================
+// ROS2
+// ============================================================
+
+rclcpp::Node::SharedPtr ros_node;
+
+rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr image_pub;
+
+rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr error_x_pub;
+
+rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr error_y_pub;
+
+
+// ============================================================
+// Prototypes
+// ============================================================
+
+void RedDetect(Mat frame);
+void Sharpen(Mat myImage);
+
+
+// ============================================================
+// VIDEO
+// ============================================================
+
+int DisplayVideo()
+{
+    VideoCapture capture;
+    Mat frame;
+
+    // --------------------------------------------------------
+    // Ouverture de la caméra
+    // --------------------------------------------------------
+
+    if (!capture.open("/dev/video0"))
+    {
+        cerr << "Impossible d'ouvrir la caméra." << endl;
+        return -1;
+    }
+
+    // --------------------------------------------------------
+    // Configuration de la caméra
+    // --------------------------------------------------------
+
+    capture.set(CAP_PROP_FRAME_WIDTH, 20);
+    capture.set(CAP_PROP_FRAME_HEIGHT, 15);
+    capture.set(CAP_PROP_FPS, 15);
+
+    // --------------------------------------------------------
+    // Création du node ROS2
+    // --------------------------------------------------------
+
+    ros_node = rclcpp::Node::make_shared("tsi_camera_node");
+
+    // --------------------------------------------------------
+    // Publisher image
+    // --------------------------------------------------------
+
+    auto image_qos =
+        rclcpp::QoS(rclcpp::KeepLast(1))
+        .reliability(rclcpp::ReliabilityPolicy::BestEffort)
+        .durability(rclcpp::DurabilityPolicy::Volatile);
+
+    image_pub =
+        ros_node->create_publisher<sensor_msgs::msg::Image>(
+            "camera/src_frame",
+            image_qos
+        );
+
+    // --------------------------------------------------------
+    // Publishers erreurs X/Y
+    // --------------------------------------------------------
+
+    error_x_pub =
+        ros_node->create_publisher<std_msgs::msg::Int32>(
+            "camera/error_x",
+            10
+        );
+
+    error_y_pub =
+        ros_node->create_publisher<std_msgs::msg::Int32>(
+            "camera/error_y",
+            10
+        );
+
+    cout << "====================================" << endl;
+    cout << "Camera ouverte" << endl;
+    cout << "ROS2 actif" << endl;
+    cout << "Image  : camera/src_frame" << endl;
+    cout << "Erreur X : camera/error_x" << endl;
+    cout << "Erreur Y : camera/error_y" << endl;
+    cout << "====================================" << endl;
+
+
+    // ========================================================
+    // BOUCLE PRINCIPALE
+    // ========================================================
+
+    for (;;)
+    {
+        // ----------------------------------------------------
+        // Lecture caméra
+        // ----------------------------------------------------
+
+        capture.read(frame);
+
+        if (frame.empty())
+        {
+            cerr << "Aucune image capturee." << endl;
+            break;
+        }
+
+        // ----------------------------------------------------
+        // Traitement
+        //
+        // RedDetect modifie directement frame
+        // et publie error_x / error_y
+        // ----------------------------------------------------
+
+        RedDetect(frame);
+
+
+        // ----------------------------------------------------
+        // Publication de l'image TRAITEE
+        // ----------------------------------------------------
+
+        if (image_pub)
+        {
+            auto msg =
+                cv_bridge::CvImage(
+                    std_msgs::msg::Header(),
+                    "bgr8",
+                    frame
+                ).toImageMsg();
+
+            image_pub->publish(*msg);
+        }
+
+
+        // ----------------------------------------------------
+        // Gestion des événements ROS2
+        // ----------------------------------------------------
+
+        rclcpp::spin_some(ros_node);
+
+
+        // ----------------------------------------------------
+        // Quitter avec 'c'
+        // ----------------------------------------------------
+
+        int c = waitKey(1);
+
+        if ((char)c == 'c')
+        {
+            break;
+        }
+    }
+
+
+    // ========================================================
+    // FIN
+    // ========================================================
+
+    capture.release();
+    destroyAllWindows();
+
+    image_pub.reset();
+    error_x_pub.reset();
+    error_y_pub.reset();
+    ros_node.reset();
+
+    return 0;
+}
+
+
+// ============================================================
+// DETECTION
+// ============================================================
+
+void RedDetect(Mat frame)
+{
+    Mat frame_hsv;
+
+    int sommeX = 0;
+    int sommeY = 0;
+    int nbPixels = 0;
+
+    Point objectPos = Point(-1, -1);
+
+
+    // ========================================================
+    // BGR -> HSV
+    // ========================================================
+
+    cvtColor(frame, frame_hsv, COLOR_BGR2HSV);
+
+
+    // ========================================================
+    // CREATION DU MASQUE
+    // ========================================================
+
+    Mat frame_gray(
+        frame.rows,
+        frame.cols,
+        CV_8UC1
+    );
+
+
+    // --------------------------------------------------------
+    // DETECTION DU vert
+    // --------------------------------------------------------
+
+    inRange(
+        frame_hsv,
+        Scalar(35, 80, 80),
+        Scalar(85, 255, 255),
+        frame_gray
+    );
+
+
+    // ========================================================
+    // RECHERCHE DU BARYCENTRE
+    // ========================================================
+
+    for (int y = 0; y < frame_gray.rows; y++)
+    {
+        for (int x = 0; x < frame_gray.cols; x++)
+        {
+            if (frame_gray.at<uchar>(y, x) == 255)
+            {
+                sommeX += x;
+                sommeY += y;
+                nbPixels++;
+            }
+        }
+    }
+
+
+    // ========================================================
+    // SI LA COULEUR EST DETECTEE
+    // ========================================================
+
+    if (nbPixels > 0)
+    {
+        // ----------------------------------------------------
+        // Barycentre
+        // ----------------------------------------------------
+
+        objectPos.x = sommeX / nbPixels;
+        objectPos.y = sommeY / nbPixels;
+
+
+        // ----------------------------------------------------
+        // Centre de l'image
+        // ----------------------------------------------------
+
+        int centerX = frame.cols / 2;
+        int centerY = frame.rows / 2;
+
+
+        // ----------------------------------------------------
+        // ECART ENTRE CENTRE ET BARYCENTRE
+        // ----------------------------------------------------
+
+        int errorX = objectPos.x - centerX;
+        int errorY = objectPos.y - centerY;
+
+
+        // ----------------------------------------------------
+        // Publication ROS2
+        // ----------------------------------------------------
+
+        if (error_x_pub)
+        {
+            std_msgs::msg::Int32 msg_x;
+            msg_x.data = errorX;
+
+            error_x_pub->publish(msg_x);
+        }
+
+        if (error_y_pub)
+        {
+            std_msgs::msg::Int32 msg_y;
+            msg_y.data = errorY;
+
+            error_y_pub->publish(msg_y);
+        }
+
+
+        // ----------------------------------------------------
+        // Dessin de l'ellipse
+        // ----------------------------------------------------
+
+        ellipse(
+            frame,
+            objectPos,
+            Size(30, 30),
+            0,
+            0,
+            360,
+            Scalar(0, 255, 0),
+            2
+        );
+
+
+        // ----------------------------------------------------
+        // Dessin du barycentre
+        // ----------------------------------------------------
+
+        circle(
+            frame,
+            objectPos,
+            5,
+            Scalar(255, 0, 0),
+            -1
+        );
+
+
+        // ----------------------------------------------------
+        // Dessin du centre de l'image
+        // ----------------------------------------------------
+
+        circle(
+            frame,
+            Point(centerX, centerY),
+            5,
+            Scalar(0, 0, 255),
+            -1
+        );
+
+
+        // ----------------------------------------------------
+        // Ligne centre -> barycentre
+        // ----------------------------------------------------
+
+        line(
+            frame,
+            Point(centerX, centerY),
+            objectPos,
+            Scalar(255, 255, 0),
+            2
+        );
+
+
+        // ----------------------------------------------------
+        // Affichage des erreurs
+        // ----------------------------------------------------
+
+        string text =
+            "X: " + to_string(errorX) +
+            " Y: " + to_string(errorY);
+
+        putText(
+            frame,
+            text,
+            Point(10, 25),
+            FONT_HERSHEY_SIMPLEX,
+            0.6,
+            Scalar(255, 255, 255),
+            2
+        );
+    }
+
+
+    // ========================================================
+    // AFFICHAGE
+    // ========================================================
+
+    imshow(
+        "Capture - Red Detection",
+        frame
+    );
+}
+
+
+// ============================================================
+// SHARPEN
+// ============================================================
+
+void Sharpen(Mat myImage)
+{
+    Mat Result;
+
+    CV_Assert(myImage.depth() == CV_8U);
+
+    Result.create(
+        myImage.size(),
+        myImage.type()
+    );
+
+    for (int j = 1; j < myImage.rows - 1; j++)
+    {
+        for (int i = 1; i < myImage.cols - 1; i++)
+        {
+            for (int k = 0; k < myImage.channels(); k++)
+            {
+                Result.at<Vec3b>(j, i)[k] =
+                    saturate_cast<uchar>(
+                        5 * myImage.at<Vec3b>(j, i)[k]
+                        - myImage.at<Vec3b>(j, i - 1)[k]
+                        - myImage.at<Vec3b>(j, i + 1)[k]
+                        - myImage.at<Vec3b>(j - 1, i)[k]
+                        - myImage.at<Vec3b>(j + 1, i)[k]
+                    );
+            }
+        }
+    }
+
+    Result.row(0).setTo(Scalar(0));
+    Result.row(Result.rows - 1).setTo(Scalar(0));
+    Result.col(0).setTo(Scalar(0));
+    Result.col(Result.cols - 1).setTo(Scalar(0));
+
+    imshow("Sharpen", Result);
+}

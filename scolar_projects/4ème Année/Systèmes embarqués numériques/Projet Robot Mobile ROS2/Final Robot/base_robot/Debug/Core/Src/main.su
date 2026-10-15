@@ -1,0 +1,13 @@
+../Core/Src/main.c:83:13:task_Sensor	32	static
+../Core/Src/main.c:152:13:task_Manual	24	static
+../Core/Src/main.c:190:13:task_Random	24	static
+../Core/Src/main.c:234:13:task_Tracking	16	static
+../Core/Src/main.c:255:13:task_Print	16	static
+../Core/Src/main.c:296:5:main	32	static
+../Core/Src/main.c:396:6:clearCommandQueue	16	static
+../Core/Src/main.c:406:6:subscription_callback	32	static
+../Core/Src/main.c:452:6:speed_callback	24	static
+../Core/Src/main.c:458:6:tracking_x_callback	24	static
+../Core/Src/main.c:463:6:microros_task	344	static
+../Core/Src/main.c:676:6:HAL_TIM_PeriodElapsedCallback	16	static
+../Core/Src/main.c:682:6:Error_Handler	4	static,ignoring_inline_asm
