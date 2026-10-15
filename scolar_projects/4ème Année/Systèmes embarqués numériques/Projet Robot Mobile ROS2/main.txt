@@ -1,0 +1,55 @@
+//============================================================================
+// Name        : test.cpp
+//============================================================================
+
+#include "includes.hpp"
+#include "base.hpp"
+#include "image.hpp"
+#include "video.hpp"
+
+#include <rclcpp/rclcpp.hpp>
+
+using namespace std;
+
+void help()
+{
+    cout << "./tsi B/I/V [nomImage][G]" << endl;
+}
+
+int main(int argc, char* argv[])
+{
+    cout << "!!!Hello World!!!" << endl;
+    help();
+
+    if (argc < 2)
+    {
+        cout << "Not enough parameters" << endl;
+        return -1;
+    }
+
+    if (!strcmp(argv[1], "B"))
+    {
+        Base();
+    }
+    else if (!strcmp(argv[1], "I"))
+    {
+        ImageProcess(argc, argv);
+    }
+    else if (!strcmp(argv[1], "V"))
+    {
+        // Initialisation de ROS2
+        rclcpp::init(argc, argv);
+
+        // Caméra + traitement + publication ROS2
+        DisplayVideo();
+
+        // Arrêt de ROS2
+        rclcpp::shutdown();
+    }
+    else
+    {
+        cout << "!!! First parameter : B/I/V !!!" << endl;
+    }
+
+    return 0;
+}
